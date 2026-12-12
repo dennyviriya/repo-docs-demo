@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repo docs · demo</title>
+<link rel="stylesheet" href="./fonts.css">
+<link rel="stylesheet" href="./styles.css">
+<script src="./vendor/marked.umd.js"></script>
+<script src="./vendor/purify.min.js"></script>
+<script>window.Prism = window.Prism || {}; window.Prism.manual = true;</script>
+<script src="./vendor/prism.js"></script>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="banner" id="banner" role="alert" hidden>
+    <span id="bannerText"></span>
+    <button type="button" class="btn ghost sm" id="bannerClose">Dismiss</button>
+  </div>
+
+  <header class="top">
+    <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="Show file tree" aria-controls="side" aria-expanded="false"></button>
+    <div class="brand">
+      <span class="mark" aria-hidden="true">d<span class="dot">.</span></span>
+      <span class="brand-name">Docs</span>
+    </div>
+    <span class="vsep" aria-hidden="true"></span>
+    <div class="repo-group">
+      <button type="button" class="repo-btn" id="repoBtn" aria-haspopup="dialog">
+        <span class="repo-icon" id="repoIcon" aria-hidden="true"></span>
+        <span class="repo-ws" id="repoWs"></span>
+        <span class="repo-slug" id="repoSlug">Choose a repository</span>
+        <span class="repo-chev" id="repoChev" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="branch-btn mono" id="branchChip" aria-haspopup="true" aria-expanded="false" aria-controls="branchMenu" hidden><span id="branchIcon" aria-hidden="true"></span><span class="branch-name" id="branchName"></span></button>
+    </div>
+    <div class="grow"></div>
+    <button type="button" class="search-open" id="searchBtn" aria-label="Search this repository: files, headings and text (S)" title="Search this repository: files, headings and text (S)">
+      <span class="search-icon" id="searchIcon" aria-hidden="true"></span>
+      <span class="search-open-text">Search this repository</span>
+      <kbd aria-hidden="true">S</kbd>
+    </button>
+    <button type="button" class="icon-btn size-btn" id="sizeBtn" aria-label="Text size"></button>
+    <button type="button" class="icon-btn width-btn" id="widthBtn" aria-label="Use wide reading width (W)" aria-pressed="false"></button>
+    <button type="button" class="icon-btn" id="themeBtn" aria-label="Switch to dark theme"></button>
+    <span class="avatar" id="avatar" aria-hidden="true"></span>
+  </header>
+  <div class="progress" id="progress" aria-hidden="true" hidden><span></span></div>
+
+  <div class="body">
+    <nav class="side" id="side" aria-label="Documents">
+      <div class="side-head">
+        <span class="eyebrow">Documents</span>
+        <span class="side-head-r">
+          <span class="count" id="docCount"></span>
+          <button type="button" class="icon-btn ghost sm side-hide" id="sideHide" aria-label="Hide sidebar ([)" title="Hide sidebar ([)" aria-controls="side"></button>
+        </span>
+      </div>
+      <div class="seg" role="group" aria-label="Show in tree">
+        <button type="button" data-mode="docs" aria-pressed="true">Docs only</button>
+        <button type="button" data-mode="all" aria-pressed="false">All files</button>
+      </div>
+      <div class="side-filter">
+        <label class="sr-only" for="filter">Filter the file tree by name</label>
+        <span class="search-icon" id="filterIcon" aria-hidden="true"></span>
+        <input id="filter" type="search" placeholder="Filter this list" autocomplete="off" spellcheck="false">
+        <kbd aria-hidden="true">/</kbd>
+      </div>
+      <ul class="tree" id="tree" role="list"></ul>
+      <div class="side-status" id="sideStatus" role="status" aria-live="polite" hidden></div>
+      <div class="side-foot" id="sideFoot"></div>
+    </nav>
+    <div class="side-resizer" id="sideResizer" role="separator" aria-orientation="vertical" aria-controls="side" aria-label="Resize sidebar" tabindex="0" title="Drag to resize, double-click to reset"></div>
+    <div class="scrim" id="scrim" hidden></div>
+    <main class="main" id="main">
+      <article class="doc" id="doc"></article>
+      <aside class="toc" id="toc" aria-label="On this page"></aside>
+    </main>
+  </div>
+
+  <div class="overlay" id="picker" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+      <h2 class="sr-only" id="pickerTitle">Switch repository</h2>
+      <div class="dialog-search">
+        <span class="search-icon" id="pickerIcon" aria-hidden="true"></span>
+        <label class="sr-only" for="pickerInput">Search repositories</label>
+        <input id="pickerInput" type="text" placeholder="Search repositories" autocomplete="off" spellcheck="false" role="combobox" aria-controls="pickerList" aria-expanded="true" aria-autocomplete="list">
+        <kbd>esc</kbd>
+      </div>
+      <div class="dialog-meta">
+        <span>Bitbucket workspace <b id="pickerWs"></b></span>
+        <span id="pickerCount"></span>
+      </div>
+      <div class="dialog-list" id="pickerList" role="listbox" aria-label="Repositories"></div>
+      <div class="dialog-foot">
+        <span class="keys"><span><kbd>↑↓</kbd>Move</span><span><kbd>↵</kbd>Open docs</span><span><kbd>esc</kbd>Close</span></span>
+        <span class="muted">Read with your own Bitbucket access</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="search" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="searchTitle">
+      <h2 class="sr-only" id="searchTitle">Search files, headings and text</h2>
+      <div class="dialog-search">
+        <span class="search-icon" id="searchDlgIcon" aria-hidden="true"></span>
+        <label class="sr-only" for="searchInput">Find a file, a heading or text in docs</label>
+        <input id="searchInput" type="text" placeholder="Find a file, text in docs, or type # for headings" autocomplete="off" spellcheck="false" role="combobox" aria-controls="searchList" aria-expanded="true" aria-autocomplete="list">
+        <kbd>esc</kbd>
+      </div>
+      <div class="dialog-meta">
+        <span class="mono" id="searchScope"></span>
+        <span id="searchCount"></span>
+      </div>
+      <div class="search-status" id="searchStatus" role="status" aria-live="polite"></div>
+      <div class="dialog-list" id="searchList" role="listbox" aria-label="Files, headings and text matches"></div>
+      <div class="dialog-foot">
+        <span class="keys"><span><kbd>↑↓</kbd>Move</span><span><kbd>↵</kbd>Open</span><span id="searchAllKey" hidden><kbd>⇧↵</kbd>Search all text</span><span><kbd>?</kbd>All shortcuts</span></span>
+        <span class="muted">This repository and branch only · Names: files the app has seen · Text: exact, ignoring case and line breaks</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="menu" id="branchMenu" role="dialog" aria-label="Switch branch" hidden>
+    <div class="menu-list" id="branchList" role="menu" aria-label="Branches"></div>
+    <div class="menu-other">
+      <label for="branchInput">Other branch or commit</label>
+      <input id="branchInput" type="text" placeholder="feat/parcel-perks or a commit hash" autocomplete="off" spellcheck="false">
+      <div class="menu-err" id="branchErr" role="alert"></div>
+    </div>
+  </div>
+
+  <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerTitle" hidden>
+    <div class="viewer-bar">
+      <span class="viewer-title mono" id="viewerTitle">Diagram</span>
+      <div class="viewer-tools">
+        <button type="button" class="icon-btn" id="vZoomOut" aria-label="Zoom out (−)"></button>
+        <span class="viewer-scale mono" id="vScale" aria-live="polite">100%</span>
+        <button type="button" class="icon-btn" id="vZoomIn" aria-label="Zoom in (+)"></button>
+        <button type="button" class="btn" id="vFit" title="Fit (0)">Fit</button>
+        <button type="button" class="btn" id="v100" title="Actual size (1)">100%</button>
+        <button type="button" class="icon-btn" id="vClose" aria-label="Close diagram (Esc)"></button>
+      </div>
+    </div>
+    <div class="viewer-stage dots" id="viewerStage"><div class="viewer-inner" id="viewerInner"></div></div>
+    <div class="viewer-extra" id="viewerExtra"></div>
+    <div class="viewer-hint">Drag to pan · scroll or pinch to zoom · Esc to close</div>
+  </div>
+
+  <div class="slides" id="slides" role="dialog" aria-modal="true" aria-label="Slides" hidden>
+    <div class="slides-progress" id="slidesProgress" aria-hidden="true"><span></span></div>
+    <div class="slides-stage" id="slidesStage"></div>
+    <div class="slides-bar">
+      <span class="slides-title" id="slidesTitle"></span>
+      <div class="slides-nav">
+        <button type="button" class="icon-btn" id="slidesPrev" aria-label="Previous slide (←)"></button>
+        <span class="slides-count mono" id="slidesCount" aria-live="polite"></span>
+        <button type="button" class="icon-btn" id="slidesNext" aria-label="Next slide (→)"></button>
+      </div>
+      <span class="slides-hint"><kbd>←</kbd><kbd>→</kbd> move · <kbd>esc</kbd> exit
+        <button type="button" class="icon-btn ghost sm" id="slidesClose" aria-label="Exit slides (Esc)"></button>
+      </span>
+    </div>
+  </div>
+
+  <div class="link-status" id="linkStatus" aria-hidden="true" hidden></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</div>
+<script src="./app.js"></script>
+</body>
+</html>
