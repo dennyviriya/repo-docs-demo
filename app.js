@@ -12520,6 +12520,7 @@
   var PARALLEL = 6;
   var RESTART_MS = 1500;
   var FLASH_MS2 = 1500;
+  var SETTLE_MS = 90;
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var short = (hash) => hash.slice(0, 7);
   var day = (c) => {
@@ -12608,6 +12609,11 @@
     let firstVersion = 0;
     let cur = -1;
     let busy = Promise.resolve();
+    let showTicket = 0;
+    let compareTicket = 0;
+    let settle2 = 0;
+    let held = false;
+    let drawnKnobs = "";
     let ctrl = null;
     let comparing = false;
     let before = 0;
@@ -12620,11 +12626,12 @@
     const play = h("button", { type: "button", class: "btn sm", "aria-pressed": "false", text: "Play" });
     const lab = h("label", { class: "mm-hist-lab", text: "Commit" });
     const range = h("input", { type: "range", class: "mm-hist-range", min: "0", max: "0", step: "1", value: "0", "aria-label": "Commit" });
-    const ticks = h("datalist", { id: "mmh-" + Math.random().toString(36).slice(2, 8) });
-    range.setAttribute("list", ticks.id);
+    const ticks = h("div", { class: "mm-ticks", "aria-hidden": "true" });
+    const single = h("div", { class: "mm-slide" }, [h("div", { class: "mm-dual-track" }, [h("span", { class: "mm-dual-fill" })]), ticks, range]);
     const lo = h("input", { type: "range", class: "mm-dual-lo", min: "0", max: "0", step: "1", value: "0", "aria-label": "Before" });
     const hi = h("input", { type: "range", class: "mm-dual-hi", min: "0", max: "0", step: "1", value: "0", "aria-label": "After" });
-    const dual = h("div", { class: "mm-dual", hidden: true }, [h("div", { class: "mm-dual-track" }, [h("span", { class: "mm-dual-fill" })]), lo, hi]);
+    const dualTicks = h("div", { class: "mm-ticks", "aria-hidden": "true" });
+    const dual = h("div", { class: "mm-dual", hidden: true }, [h("div", { class: "mm-dual-track" }, [h("span", { class: "mm-dual-fill" })]), dualTicks, lo, hi]);
     const compare = h("button", { type: "button", class: "btn sm mm-hist-cmp", "aria-pressed": "false", text: "Compare", title: "Compare two versions: Before and After" });
     const commitEl = h("span", { class: "caption mm-hist-commit" });
     const deltaEl = h("span", { class: "mm-hist-delta" });
@@ -12636,8 +12643,27 @@
     const cap = h("span", { class: "caption mm-cmp-cap", "aria-live": "polite" });
     const legend = h("div", { class: "mm-legend", role: "group", "aria-label": "Changes. Hover or select one kind to highlight it" });
     const cmpRow = h("div", { class: "mm-cmp", hidden: true }, [seg, cap, legend]);
-    const row = h("div", { class: "mm-hist-row" }, [play, lab, range, ticks, dual, compare]);
+    const row = h("div", { class: "mm-hist-row" }, [play, lab, single, dual, compare]);
     const versions = () => points.slice(firstVersion);
+    const fillTicks = (el2, offset) => {
+      const n = points.length - offset;
+      el2.replaceChildren(...points.slice(offset).map((p, k) => {
+        const tip = [pointName(k + offset), day(p.commit), p.commit?.message ?? ""].filter(Boolean).join(" · ");
+        const dot = h("span", { class: "mm-tick", title: tip });
+        dot.dataset["k"] = String(k);
+        dot.style.setProperty("--at", String(n > 1 ? k / (n - 1) : 0));
+        return dot;
+      }));
+    };
+    const paintTicks = (el2, state2) => {
+      for (const [k, dot] of [...el2.children].entries()) dot.className = "mm-tick" + (state2(k) ? " " + state2(k) : "");
+    };
+    const paintSingle = (i) => {
+      const n = Math.max(1, versions().length - 1);
+      single.style.setProperty("--lo", "0");
+      single.style.setProperty("--hi", String(i / n));
+      paintTicks(ticks, (k) => k === i ? "on" : k < i ? "in" : "");
+    };
     const canvasSvg = () => host2.canvas.querySelector(":scope > svg");
     const allSvgs = () => [canvasSvg(), ...host2.mirrors()].filter((x) => !!x);
     const flash4 = (els2, delay) => {
@@ -12699,9 +12725,11 @@
       const list2 = versions();
       const target2 = Math.max(0, Math.min(list2.length - 1, i));
       range.value = String(target2);
+      paintSingle(target2);
+      const ticket = ++showTicket;
       busy = busy.then(async () => {
         const v = list2[target2];
-        if (!v || !open2 || comparing) return;
+        if (ticket !== showTicket || !v || !open2 || comparing) return;
         const drawn = canvasSvg();
         if (target2 !== cur || !drawn) {
           const snap2 = instant ? null : snapshot(host2.canvas);
@@ -12760,7 +12788,11 @@
     range.addEventListener("input", () => {
       if (ctrl) stop();
       const i = Number(range.value);
-      if (i !== cur) show(i);
+      paintSingle(i);
+      window.clearTimeout(settle2);
+      if (!held) settle2 = window.setTimeout(() => {
+        if (i !== cur) show(i);
+      }, SETTLE_MS);
     });
     const pointName = (k) => {
       const p = points[k];
@@ -12936,8 +12968,11 @@
       if (first) legend.append(h("span", { class: "mm-leg-none", text: u.rowNoun ? "No boxes, arrows or " + u.rowNoun + "s changed" : "No boxes or arrows changed" }));
     };
     const drawCompare = () => {
+      window.clearTimeout(settle2);
+      drawnKnobs = before + ":" + after;
+      const ticket = ++compareTicket;
       busy = busy.then(async () => {
-        if (!open2 || !comparing) return;
+        if (ticket !== compareTicket || !open2 || !comparing) return;
         const a = points[before];
         const b = points[after];
         if (!b) return;
@@ -12984,22 +13019,50 @@
       const n = Math.max(1, points.length - 1);
       dual.style.setProperty("--lo", String(before / n));
       dual.style.setProperty("--hi", String(after / n));
-      commitEl.replaceChildren("Before: ", h("b", { text: pointName(before) }), "   After: ", h("b", { text: pointName(after) }));
+      const apart = after - before;
+      commitEl.replaceChildren("Before: ", h("b", { text: pointName(before) }), "   After: ", h("b", { text: pointName(after) }), " · " + apart + (apart === 1 ? " commit" : " commits") + " apart");
+      paintTicks(dualTicks, (k) => k === before || k === after ? "on" : k > before && k < after ? "in" : "");
       deltaEl.textContent = points[after]?.commit ? points[after]?.commit?.message ?? "" : "";
     };
-    const setKnobs = (a, b) => {
+    const setKnobs = (a, b, now = true) => {
       before = Math.max(0, Math.min(points.length - 2, a));
       after = Math.max(before + 1, Math.min(points.length - 1, b));
       paintKnobs();
-      drawCompare();
+      if (now) drawCompare();
+      else {
+        window.clearTimeout(settle2);
+        if (!held) settle2 = window.setTimeout(drawCompare, SETTLE_MS);
+      }
     };
     lo.addEventListener("input", () => {
       if (ctrl) stop();
-      setKnobs(Number(lo.value), after);
+      setKnobs(Number(lo.value), after, false);
     });
     hi.addEventListener("input", () => {
       if (ctrl) stop();
-      setKnobs(before, Number(hi.value));
+      setKnobs(before, Number(hi.value), false);
+    });
+    const release = () => {
+      held = false;
+      window.clearTimeout(settle2);
+      if (!comparing) {
+        if (Number(range.value) !== cur) show(Number(range.value));
+      } else if (drawnKnobs !== before + ":" + after) drawCompare();
+    };
+    for (const knob of [lo, hi, range]) {
+      knob.addEventListener("pointerdown", () => {
+        held = true;
+        window.addEventListener("pointerup", release, { once: true });
+        window.addEventListener("pointercancel", release, { once: true });
+      });
+      knob.addEventListener("change", release);
+    }
+    dualTicks.addEventListener("click", (e) => {
+      const k = Number(e.target.closest(".mm-tick")?.dataset["k"] ?? NaN);
+      if (Number.isNaN(k) || k === before || k === after) return;
+      if (ctrl) stop();
+      if (Math.abs(k - before) < Math.abs(k - after) || k < before) setKnobs(k, after);
+      else setKnobs(before, k);
     });
     const toMode = (m) => {
       if (union && !rowsKind(points[after]?.src ?? "")) setMode2(m, true);
@@ -13016,7 +13079,7 @@
       comparing = on;
       host2.holdLoop(on);
       compare.setAttribute("aria-pressed", String(on));
-      range.hidden = on;
+      single.hidden = on;
       lab.textContent = on ? "Before · After" : "Commit";
       dual.hidden = !on;
       cmpRow.hidden = !on;
@@ -13059,7 +13122,8 @@
       const n = list2.length;
       range.max = String(Math.max(0, n - 1));
       range.disabled = n < 2;
-      ticks.replaceChildren(...list2.map((_, i) => h("option", { value: String(i) })));
+      fillTicks(ticks, firstVersion);
+      fillTicks(dualTicks, 0);
       compare.disabled = points.length < 2;
       play.disabled = n < 2;
       strip4.replaceChildren(row, meta, cmpRow);
