@@ -6,10 +6,9 @@
 <title>Repo docs · demo</title>
 <link rel="stylesheet" href="./fonts.css">
 <link rel="stylesheet" href="./styles.css">
-<script src="./vendor/marked.umd.js"></script>
-<script src="./vendor/purify.min.js"></script>
-<script>window.Prism = window.Prism || {}; window.Prism.manual = true;</script>
-<script src="./vendor/prism.js"></script>
+<script defer src="./vendor/marked.umd.js"></script>
+<script defer src="./vendor/purify.min.js"></script>
+<script defer src="./vendor/hl/core.js"></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -66,6 +65,7 @@
         <input id="filter" type="search" placeholder="Filter this list" autocomplete="off" spellcheck="false">
         <kbd aria-hidden="true">/</kbd>
       </div>
+      <button type="button" class="row changes-link" id="changesBtn" hidden></button>
       <ul class="tree" id="tree" role="list"></ul>
       <div class="side-status" id="sideStatus" role="status" aria-live="polite" hidden></div>
       <div class="side-foot" id="sideFoot"></div>
@@ -110,7 +110,10 @@
       </div>
       <div class="dialog-meta">
         <span class="mono" id="searchScope"></span>
-        <span id="searchCount"></span>
+        <span class="sr-meta-right">
+          <span id="searchCount"></span>
+          <button type="button" class="btn ghost sm sr-sem-btn" id="searchSemantic" aria-pressed="false" title="Match related passages by meaning (offline)">By meaning</button>
+        </span>
       </div>
       <div class="search-status" id="searchStatus" role="status" aria-live="polite"></div>
       <div class="dialog-list" id="searchList" role="listbox" aria-label="Files, headings and text matches"></div>
@@ -163,9 +166,29 @@
     </div>
   </div>
 
+  <div class="reader-bar" id="reader" role="region" aria-label="Read aloud" hidden>
+    <div class="reader-controls">
+      <button type="button" class="icon-btn sm" id="readerPrev" aria-label="Previous section" title="Previous section"></button>
+      <button type="button" class="icon-btn sm reader-play" id="readerPlay" aria-label="Pause reading" title="Pause"></button>
+      <button type="button" class="icon-btn sm" id="readerNext" aria-label="Next section" title="Next section"></button>
+    </div>
+    <span class="reader-status" id="readerStatus" role="status" aria-live="polite"></span>
+    <div class="reader-opts">
+      <div class="reader-mode" id="readerMode" role="group" aria-label="Reading mode">
+        <button type="button" data-tts-mode="briefing" aria-pressed="true" title="Key takeaways, headings, callouts and diagram summaries">Briefing</button>
+        <button type="button" data-tts-mode="full" aria-pressed="false" title="Read the whole doc">Full</button>
+      </div>
+      <label class="sr-only" for="readerVoice">Voice</label>
+      <select class="reader-voice" id="readerVoice" aria-label="Voice" title="Voice"></select>
+      <button type="button" class="btn ghost sm mono" id="readerSpeed" title="Reading speed">1×</button>
+      <button type="button" class="btn ghost sm reader-skip" id="readerSkip" aria-pressed="true" title="Skip fenced code blocks">Skip code</button>
+      <button type="button" class="icon-btn ghost sm" id="readerClose" aria-label="Stop reading (Esc)" title="Stop reading (Esc)"></button>
+    </div>
+  </div>
+
   <div class="link-status" id="linkStatus" aria-hidden="true" hidden></div>
   <div class="toasts" id="toasts" aria-live="polite"></div>
 </div>
-<script src="./app.js"></script>
+<script defer src="./app.js"></script>
 </body>
 </html>
